@@ -145,21 +145,89 @@ export function previousSets(exerciseId: string, workouts: Workout[], excludeId?
   return latest.exercises.filter((e) => e.exerciseId === exerciseId).flatMap((e) => e.sets.filter((s) => s.done));
 }
 
+/**
+ * Single number for "how good is this set". Weighted sets use estimated 1RM, so both
+ * +1 rep at the same weight and more weight at the same reps count as better.
+ */
+export function setScore(s: WorkoutSet, kind: ExerciseKind): number {
+  switch (kind) {
+    case 'weight_reps':
+      return e1rm(s.weight, s.reps) || (s.weight ?? 0) + (s.reps ?? 0) / 1000;
+    case 'bodyweight_reps':
+      return (s.reps ?? 0) + (s.weight ?? 0) / 1000;
+    case 'duration':
+      return s.durationSec ?? 0;
+    case 'distance_duration':
+      return (s.distanceKm ?? 0) + (s.durationSec ?? 0) / 1e7;
+  }
+}
+
 /** Best set of an exercise within a workout, for history display. */
 export function bestSet(sets: WorkoutSet[], kind: ExerciseKind): WorkoutSet | undefined {
   const done = sets.filter(counts);
   if (!done.length) return undefined;
-  const score = (s: WorkoutSet) => {
-    switch (kind) {
-      case 'weight_reps':
-        return e1rm(s.weight, s.reps) || (s.weight ?? 0);
-      case 'bodyweight_reps':
-        return (s.reps ?? 0) + (s.weight ?? 0) / 1000;
-      case 'duration':
-        return s.durationSec ?? 0;
-      case 'distance_duration':
-        return s.distanceKm ?? 0;
-    }
-  };
-  return done.reduce((a, b) => (score(b) > score(a) ? b : a));
+  return done.reduce((a, b) => (setScore(b, kind) > setScore(a, kind) ? b : a));
+}
+
+/** Working-set number for each set (1, 2, 3 … with warm-ups skipped); warm-ups get 0. */
+export function workingNumbers(sets: WorkoutSet[]): number[] {
+  let n = 0;
+  return sets.map((s) => (s.type === 'warmup' ? 0 : ++n));
+}
+
+export interface BestAtNumber {
+  set: WorkoutSet;
+  date: number;
+  workoutId: string;
+}
+
+/** Best completed set per working-set number for an exercise across workouts. */
+export function bestByNumber(exerciseId: string, workouts: Workout[], kind: ExerciseKind): Map<number, BestAtNumber> {
+  const best = new Map<number, BestAtNumber>();
+  for (const w of workouts) {
+    const sets = w.exercises.filter((e) => e.exerciseId === exerciseId).flatMap((e) => e.sets);
+    const nums = workingNumbers(sets);
+    sets.forEach((s, i) => {
+      if (!nums[i] || !counts(s)) return;
+      const cur = best.get(nums[i]);
+      if (!cur || setScore(s, kind) > setScore(cur.set, kind)) best.set(nums[i], { set: s, date: w.startedAt, workoutId: w.id });
+    });
+  }
+  return best;
+}
+
+export interface SetRecord {
+  exerciseId: string;
+  setId: string;
+  setNumber: number;
+  set: WorkoutSet;
+  previous: WorkoutSet;
+}
+
+/**
+ * Set-number records: a completed working set beats the best set with the same number
+ * from earlier workouts of the same exercise. Positions never done before don't count.
+ */
+export function findSetRecords(
+  workout: Workout,
+  all: Workout[],
+  kindOf: (exerciseId: string) => ExerciseKind | undefined
+): SetRecord[] {
+  const earlier = all.filter((w) => w.id !== workout.id && w.startedAt < workout.startedAt);
+  const out: SetRecord[] = [];
+  for (const id of new Set(workout.exercises.map((e) => e.exerciseId))) {
+    const kind = kindOf(id);
+    if (!kind) continue;
+    const best = bestByNumber(id, earlier, kind);
+    if (!best.size) continue;
+    const sets = workout.exercises.filter((e) => e.exerciseId === id).flatMap((e) => e.sets);
+    const nums = workingNumbers(sets);
+    sets.forEach((s, i) => {
+      const prev = best.get(nums[i]);
+      if (!nums[i] || !counts(s) || !prev) return;
+      if (setScore(s, kind) > setScore(prev.set, kind) + 1e-9)
+        out.push({ exerciseId: id, setId: s.id, setNumber: nums[i], set: s, previous: prev.set });
+    });
+  }
+  return out;
 }

@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, DEFAULT_SETTINGS } from '../db/db';
-import type { Exercise, Settings } from '../db/types';
+import type { Exercise, ExerciseKind, Settings, WorkoutSet } from '../db/types';
 import { STRINGS, type StringKey } from './strings';
-import { KG_PER_LB } from '../lib/format';
+import { KG_PER_LB, fmtClock } from '../lib/format';
 
 interface Ctx {
   settings: Settings;
@@ -18,6 +18,8 @@ interface Ctx {
   fromUnit: (v: number) => number;
   fmtDate: (ts: number, opts?: Intl.DateTimeFormatOptions) => string;
   fmtNumber: (n: number, maxFrac?: number) => string;
+  /** "80 kg × 8", "12 Wdh.", "1:30", "5 km · 25:00" */
+  fmtSet: (s: WorkoutSet, kind: ExerciseKind) => string;
 }
 
 const I18nCtx = createContext<Ctx | null>(null);
@@ -41,6 +43,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     const nf = (maxFrac = 1) => new Intl.NumberFormat(locale, { maximumFractionDigits: maxFrac });
     const toUnit = (kg: number) => (settings.unit === 'lbs' ? kg / KG_PER_LB : kg);
     const fromUnit = (v: number) => (settings.unit === 'lbs' ? v * KG_PER_LB : v);
+    const fmtWeight = (kg: number | undefined, withUnit = true) =>
+      kg == null ? '–' : `${nf(1).format(toUnit(kg))}${withUnit ? ` ${settings.unit}` : ''}`;
     return {
       settings,
       lang,
@@ -48,11 +52,22 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       exName: (ex) => (ex ? (ex.names ? ex.names[lang] : ex.name) : '?'),
       toUnit,
       fromUnit,
-      fmtWeight: (kg, withUnit = true) =>
-        kg == null ? '–' : `${nf(1).format(toUnit(kg))}${withUnit ? ` ${settings.unit}` : ''}`,
+      fmtWeight,
       fmtDate: (ts, opts) =>
         new Date(ts).toLocaleDateString(locale, opts ?? { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
-      fmtNumber: (n, maxFrac = 1) => nf(maxFrac).format(n)
+      fmtNumber: (n, maxFrac = 1) => nf(maxFrac).format(n),
+      fmtSet: (s, kind) => {
+        switch (kind) {
+          case 'weight_reps':
+            return `${fmtWeight(s.weight)} × ${s.reps ?? 0}`;
+          case 'bodyweight_reps':
+            return `${s.reps ?? 0} ${t('reps')}`;
+          case 'duration':
+            return fmtClock(s.durationSec ?? 0);
+          case 'distance_duration':
+            return `${nf(2).format(s.distanceKm ?? 0)} km · ${fmtClock(s.durationSec ?? 0)}`;
+        }
+      }
     };
   }, [settings, lang, t, locale]);
 

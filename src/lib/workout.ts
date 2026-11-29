@@ -28,6 +28,7 @@ export function workoutFromRoutine(r: Routine): Workout {
       exerciseId: re.exerciseId,
       restSec: re.restSec,
       notes: re.notes,
+      supersetId: re.supersetId,
       sets: (re.sets.length ? re.sets : [{ type: 'normal' as const }]).map((s) => ({ id: uid(), ...s, done: false }))
     }))
   };
@@ -39,11 +40,32 @@ export function routineExercisesFromWorkout(w: Workout, onlyDone = false): Routi
       exerciseId: e.exerciseId,
       restSec: e.restSec,
       notes: e.notes,
+      supersetId: e.supersetId,
       sets: e.sets
         .filter((s) => !onlyDone || s.done)
         .map(({ type, weight, reps, durationSec, distanceKm }) => ({ type, weight, reps, durationSec, distanceKm }))
     }))
     .filter((e) => e.sets.length > 0);
+}
+
+/**
+ * Keeps superset members next to each other (group placed where its first member is)
+ * and dissolves "supersets" that have only one exercise left.
+ */
+export function normalizeSupersets<T extends { supersetId?: string }>(list: T[]): T[] {
+  const sizes = new Map<string, number>();
+  for (const e of list) if (e.supersetId) sizes.set(e.supersetId, (sizes.get(e.supersetId) ?? 0) + 1);
+  const cleaned = list.map((e) => (e.supersetId && (sizes.get(e.supersetId) ?? 0) < 2 ? { ...e, supersetId: undefined } : e));
+  const out: T[] = [];
+  const placed = new Set<string>();
+  for (const e of cleaned) {
+    if (!e.supersetId) out.push(e);
+    else if (!placed.has(e.supersetId)) {
+      placed.add(e.supersetId);
+      out.push(...cleaned.filter((x) => x.supersetId === e.supersetId));
+    }
+  }
+  return out;
 }
 
 export async function startWorkout(w: Workout): Promise<void> {

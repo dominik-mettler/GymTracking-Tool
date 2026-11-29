@@ -2,14 +2,14 @@ import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, uid } from '../db/db';
-import type { Workout, WorkoutSet } from '../db/types';
+import type { Workout } from '../db/types';
 import { useI18n } from '../i18n/I18n';
 import { Icon } from '../components/Icon';
 import { ActionSheet } from '../components/Sheet';
-import { WorkoutEditor } from '../components/WorkoutEditor';
+import { WorkoutEditor, supersetInfo } from '../components/WorkoutEditor';
 import { useExerciseMap } from '../components/ExercisePicker';
-import { findNewRecords, workoutDurationSec, workoutSetCount, workoutVolume } from '../lib/stats';
-import { fmtClock, fmtDuration } from '../lib/format';
+import { findNewRecords, findSetRecords, workingNumbers, workoutDurationSec, workoutSetCount, workoutVolume } from '../lib/stats';
+import { fmtDuration } from '../lib/format';
 import { routineExercisesFromWorkout, startWorkout } from '../lib/workout';
 import { useActive } from '../lib/hooks';
 
@@ -22,7 +22,7 @@ function toLocalInput(ts: number): string {
 export function WorkoutDetailPage() {
   const { id } = useParams();
   const nav = useNavigate();
-  const { t, exName, fmtWeight, fmtDate, fmtNumber } = useI18n();
+  const { t, exName, fmtWeight, fmtDate, fmtSet } = useI18n();
   const exMap = useExerciseMap();
   const w = useLiveQuery(() => db.workouts.get(id ?? ''), [id]);
   const all = useLiveQuery(() => db.workouts.toArray(), []);
@@ -37,6 +37,11 @@ export function WorkoutDetailPage() {
     () => (w && all && exMap.size ? findNewRecords(w, all, (eid) => exMap.get(eid)?.kind) : []),
     [w, all, exMap]
   );
+  const setRecordIds = useMemo(
+    () => new Set(w && all && exMap.size ? findSetRecords(w, all, (eid) => exMap.get(eid)?.kind).map((r) => r.setId) : []),
+    [w, all, exMap]
+  );
+  const ss = useMemo(() => supersetInfo(w?.exercises ?? []), [w]);
 
   if (!w) return null;
 
@@ -103,12 +108,6 @@ export function WorkoutDetailPage() {
     );
   }
 
-  const fmtSet = (s: WorkoutSet, kind: string) => {
-    if (kind === 'weight_reps') return `${fmtWeight(s.weight)} × ${s.reps ?? 0}`;
-    if (kind === 'bodyweight_reps') return `${s.reps ?? 0} ${t('reps')}`;
-    if (kind === 'duration') return fmtClock(s.durationSec ?? 0);
-    return `${fmtNumber(s.distanceKm ?? 0, 2)} km · ${fmtClock(s.durationSec ?? 0)}`;
-  };
 
   const repeat = async () => {
     if (active && !confirm(t('home.activeExists'))) return;
@@ -159,9 +158,18 @@ export function WorkoutDetailPage() {
         {w.exercises.map((e) => {
           const ex = exMap.get(e.exerciseId);
           const kind = ex?.kind ?? 'weight_reps';
-          let n = 0;
+          const nums = workingNumbers(e.sets);
+          const info = ss.get(e.id);
           return (
-            <section key={e.id} className="card ex-block">
+            <section
+              key={e.id}
+              className={`card ex-block ${info ? `in-ss ss-${info.color} ${info.first ? 'ss-first' : ''} ${info.last ? 'ss-last' : ''}` : ''}`}
+            >
+              {info && (
+                <span className={`ss-label ss-${info.color}`}>
+                  {t('superset')} {info.letter}
+                </span>
+              )}
               <div className="ex-block-head">
                 <button className="ex-block-name link" onClick={() => ex && nav(`/exercises/${encodeURIComponent(ex.id)}`)}>
                   {exName(ex)}
@@ -169,15 +177,16 @@ export function WorkoutDetailPage() {
                 {records.some((r) => r.exerciseId === e.exerciseId) && <Icon name="trophy" size={18} className="gold" />}
               </div>
               {e.notes && <p className="muted small">{e.notes}</p>}
-              {e.sets.map((s) => {
-                const label = s.type === 'warmup' ? t('set.typeShort.warmup') : String(++n);
-                return (
-                  <div key={s.id} className="detail-set">
-                    <span className={`set-label static type-${s.type}`}>{label}</span>
-                    <span>{fmtSet(s, kind)}</span>
-                  </div>
-                );
-              })}
+              {e.sets.map((s, i) => (
+                <div key={s.id} className="detail-set">
+                  <span className={`set-label static type-${s.type}`}>
+                    {s.type === 'warmup' ? t('set.typeShort.warmup') : nums[i]}
+                    {(s.type === 'drop' || s.type === 'failure') && <sup>{t(`set.typeShort.${s.type}`)}</sup>}
+                  </span>
+                  <span className="grow">{fmtSet(s, kind)}</span>
+                  {setRecordIds.has(s.id) && <Icon name="trophy" size={16} className="gold" />}
+                </div>
+              ))}
             </section>
           );
         })}

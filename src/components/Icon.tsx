@@ -23,7 +23,9 @@ const PATHS: Record<string, string> = {
   down: 'M6 9l6 6 6-6',
   swap: 'M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
-  note: 'M5 4h14v16H5zM9 8h6M9 12h6M9 16h3'
+  note: 'M5 4h14v16H5zM9 8h6M9 12h6M9 16h3',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  unlink: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1M4 4l16 16'
 };
 
 export type IconName = keyof typeof PATHS;

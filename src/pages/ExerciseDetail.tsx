@@ -7,7 +7,7 @@ import { Icon } from '../components/Icon';
 import { Segmented } from '../components/Inputs';
 import { LineChart } from '../components/Charts';
 import { ExerciseForm } from '../components/ExerciseForm';
-import { bestOf, exerciseHistory, recordTypesFor, type SessionStats } from '../lib/stats';
+import { bestByNumber, bestOf, exerciseHistory, recordTypesFor, workingNumbers, type SessionStats } from '../lib/stats';
 import { fmtClock } from '../lib/format';
 import { RECORD_LABEL, useFmtRecord } from './Summary';
 import type { StringKey } from '../i18n/strings';
@@ -27,7 +27,7 @@ export function ExerciseDetailPage() {
   const { id: rawId } = useParams();
   const id = decodeURIComponent(rawId ?? '');
   const nav = useNavigate();
-  const { t, exName, fmtDate, fmtWeight, toUnit, fmtNumber, settings } = useI18n();
+  const { t, exName, fmtDate, toUnit, fmtNumber, settings, fmtSet } = useI18n();
   const ex = useLiveQuery(() => db.exercises.get(id), [id]);
   const workouts = useLiveQuery(() => db.workouts.toArray(), []);
   const fmtRecord = useFmtRecord();
@@ -47,6 +47,7 @@ export function ExerciseDetailPage() {
   const m = metric && metrics.includes(metric) ? metric : metrics[0];
 
   const history = useMemo<SessionStats[]>(() => (workouts ? exerciseHistory(id, workouts) : []), [id, workouts]);
+  const bySet = useMemo(() => (workouts ? [...bestByNumber(id, workouts, kind).entries()].sort((a, b) => a[0] - b[0]) : []), [id, workouts, kind]);
 
   if (ex === undefined || !workouts) return null;
   if (!ex) return <p className="page muted">{t('exercises.none')}</p>;
@@ -129,24 +130,41 @@ export function ExerciseDetailPage() {
         </div>
       )}
 
+      {!!history.length && tab === 'records' && bySet.length > 0 && (
+        <>
+          <h2 className="section-title">{t('exercises.bestBySet')}</h2>
+          <div className="card list">
+            {bySet.map(([n, b]) => (
+              <Link to={`/history/${b.workoutId}`} className="list-row" key={n}>
+                <span className="set-label static">{n}</span>
+                <div className="grow">
+                  <div>{fmtSet(b.set, kind)}</div>
+                  <div className="muted small">{fmtDate(b.date)}</div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
+
       {!!history.length && tab === 'history' && (
         <div className="stack">
           {[...history].reverse().map((h) => (
             <Link to={`/history/${h.workoutId}`} key={h.workoutId} className="card pad history-item">
               <div className="muted small">{fmtDate(h.date)}</div>
-              {h.sets
-                .filter((s) => s.done)
-                .map((s, i) => (
+              {(() => {
+                const sets = h.sets.filter((s) => s.done);
+                const nums = workingNumbers(sets);
+                return sets.map((s, i) => (
                   <div key={s.id} className="detail-set">
-                    <span className={`set-label static type-${s.type}`}>{s.type === 'warmup' ? t('set.typeShort.warmup') : i + 1}</span>
-                    <span>
-                      {kind === 'weight_reps' && `${fmtWeight(s.weight)} × ${s.reps ?? 0}`}
-                      {kind === 'bodyweight_reps' && `${s.reps ?? 0} ${t('reps')}`}
-                      {kind === 'duration' && fmtClock(s.durationSec ?? 0)}
-                      {kind === 'distance_duration' && `${fmtNumber(s.distanceKm ?? 0, 2)} km · ${fmtClock(s.durationSec ?? 0)}`}
+                    <span className={`set-label static type-${s.type}`}>
+                      {s.type === 'warmup' ? t('set.typeShort.warmup') : nums[i]}
+                      {(s.type === 'drop' || s.type === 'failure') && <sup>{t(`set.typeShort.${s.type}`)}</sup>}
                     </span>
+                    <span>{fmtSet(s, kind)}</span>
                   </div>
-                ))}
+                ));
+              })()}
             </Link>
           ))}
         </div>

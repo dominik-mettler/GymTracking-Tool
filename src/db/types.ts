@@ -62,6 +62,8 @@ export interface WorkoutExercise {
   exerciseId: string;
   notes?: string;
   restSec: number;
+  /** Exercises sharing the same supersetId are performed back to back. */
+  supersetId?: string;
   sets: WorkoutSet[];
 }
 
@@ -86,6 +88,7 @@ export interface RoutineSet {
 export interface RoutineExercise {
   exerciseId: string;
   restSec: number;
+  supersetId?: string;
   notes?: string;
   sets: RoutineSet[];
 }
