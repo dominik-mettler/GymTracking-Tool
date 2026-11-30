@@ -1489,3 +1489,11 @@ p.card {
 a.card.list-row {
   border-top: 1px solid var(--border);
 }
+
+.range-chips {
+  margin-top: -2px;
+}
+
+.stat-grid .stat strong {
+  font-size: 1.25rem;
+}

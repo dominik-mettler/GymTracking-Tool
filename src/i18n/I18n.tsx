@@ -44,7 +44,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     const toUnit = (kg: number) => (settings.unit === 'lbs' ? kg / KG_PER_LB : kg);
     const fromUnit = (v: number) => (settings.unit === 'lbs' ? v * KG_PER_LB : v);
     const fmtWeight = (kg: number | undefined, withUnit = true) =>
-      kg == null ? '–' : `${nf(1).format(toUnit(kg))}${withUnit ? ` ${settings.unit}` : ''}`;
+      kg == null ? '–' : `${nf(Math.abs(toUnit(kg)) >= 1000 ? 0 : 1).format(toUnit(kg))}${withUnit ? ` ${settings.unit}` : ''}`;
     return {
       settings,
       lang,

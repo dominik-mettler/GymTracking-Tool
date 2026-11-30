@@ -10,9 +10,9 @@ import { Icon } from '../components/Icon';
 import { useExerciseMap } from '../components/ExercisePicker';
 import { counts, workoutDurationSec, workoutVolume } from '../lib/stats';
 import { fmtDuration, parseNum, startOfWeek } from '../lib/format';
+import { RANGES, bucketUnit, makeBuckets, rangeStart, useRange } from '../lib/range';
 import type { StringKey } from '../i18n/strings';
 
-const WEEK = 7 * 24 * 3600 * 1000;
 type WeekMetric = 'count' | 'volume' | 'duration';
 type BodyField = 'weight' | 'bodyFat' | 'waist' | 'chest' | 'arms' | 'thighs';
 const BODY_FIELDS: { key: BodyField; label: StringKey; unit: string }[] = [
@@ -32,30 +32,38 @@ export function ProgressPage() {
   const [weekMetric, setWeekMetric] = useState<WeekMetric>('count');
   const [bodyField, setBodyField] = useState<BodyField>('weight');
   const [entry, setEntry] = useState<BodyEntry | null>(null);
+  const [range, setRange] = useRange('progress');
 
-  const weeks = useMemo(() => {
-    const n = 12;
-    const start = startOfWeek(Date.now()) - (n - 1) * WEEK;
-    const arr = Array.from({ length: n }, (_, i) => ({ start: start + i * WEEK, count: 0, volume: 0, duration: 0 }));
-    for (const w of workouts) {
-      // Use calendar weeks (DST-safe): find the bucket by its Monday.
-      const ws = startOfWeek(w.startedAt);
-      const b = arr.find((x) => Math.abs(x.start - ws) < 2 * 3600 * 1000);
+  const earliest = useMemo(() => {
+    const ts = [...workouts.map((w) => w.startedAt), ...body.map((b) => b.date)];
+    return ts.length ? Math.min(...ts) : undefined;
+  }, [workouts, body]);
+  const from = rangeStart(range, earliest);
+  const inRange = useMemo(() => workouts.filter((w) => w.startedAt >= from), [workouts, from]);
+  const unit = bucketUnit(range);
+
+  const buckets = useMemo(() => {
+    const arr = makeBuckets(range, earliest).map((b) => ({ ...b, count: 0, volume: 0, duration: 0 }));
+    for (const w of inRange) {
+      const b = arr.find((x) => w.startedAt >= x.start && w.startedAt < x.end);
       if (!b) continue;
       b.count++;
       b.volume += workoutVolume(w);
       b.duration += workoutDurationSec(w);
     }
     return arr;
-  }, [workouts]);
+  }, [inRange, range, earliest]);
 
   const totals = useMemo(() => {
     let volume = 0;
     let time = 0;
-    for (const w of workouts) {
+    let sets = 0;
+    for (const w of inRange) {
       volume += workoutVolume(w);
       time += workoutDurationSec(w);
+      for (const e of w.exercises) sets += e.sets.filter(counts).length;
     }
+    const weeksInRange = Math.max(1, (Date.now() - from) / (7 * 24 * 3600 * 1000));
     // consecutive weeks (ending this or last week) with at least one workout
     const weekSet = new Set(workouts.map((w) => startOfWeek(w.startedAt)));
     let streak = 0;
@@ -65,14 +73,12 @@ export function ProgressPage() {
       streak++;
       cursor = startOfWeek(cursor - 3 * 24 * 3600 * 1000);
     }
-    return { volume, time, streak };
-  }, [workouts]);
+    return { volume, time, sets, streak, perWeek: inRange.length / weeksInRange };
+  }, [workouts, inRange, from]);
 
   const muscleSplit = useMemo(() => {
-    const since = Date.now() - 30 * 24 * 3600 * 1000;
     const m = new Map<MuscleGroup, number>();
-    for (const w of workouts) {
-      if (w.startedAt < since) continue;
+    for (const w of inRange) {
       for (const e of w.exercises) {
         const ex = exMap.get(e.exerciseId);
         if (!ex) continue;
@@ -81,11 +87,12 @@ export function ProgressPage() {
       }
     }
     return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ label: t(`muscle.${k}`), value: v }));
-  }, [workouts, exMap, t]);
+  }, [inRange, exMap, t]);
 
-  const weekLabel = (ts: number) => fmtDate(ts, { day: 'numeric', month: 'numeric' });
-  const bars = weeks.map((w) => ({
-    label: weekLabel(w.start),
+  const bucketLabel = (ts: number) =>
+    unit === 'week' ? fmtDate(ts, { day: 'numeric', month: 'numeric' }) : fmtDate(ts, { month: 'short', year: '2-digit' });
+  const bars = buckets.map((w) => ({
+    label: bucketLabel(w.start),
     value: weekMetric === 'count' ? w.count : weekMetric === 'volume' ? toUnit(w.volume) : w.duration / 60
   }));
   const fmtBar = (v: number) =>
@@ -93,7 +100,7 @@ export function ProgressPage() {
 
   const field = BODY_FIELDS.find((f) => f.key === bodyField)!;
   const bodyPoints = body
-    .filter((b) => b[bodyField] != null)
+    .filter((b) => b[bodyField] != null && b.date >= from)
     .map((b) => ({ x: b.date, y: bodyField === 'weight' ? toUnit(b[bodyField]!) : b[bodyField]! }));
   const unitLabel = (u: string) => (u === 'weight' ? settings.unit : u);
 
@@ -103,10 +110,20 @@ export function ProgressPage() {
         <h1>{t('progress.title')}</h1>
       </header>
 
+      <Segmented value={range} onChange={setRange} options={RANGES.map((r) => ({ value: r, label: t(`range.${r}`) }))} />
+
       <div className="stat-grid">
         <div className="card stat">
           <span className="muted small">{t('progress.totalWorkouts')}</span>
-          <strong>{workouts.length}</strong>
+          <strong>{inRange.length}</strong>
+        </div>
+        <div className="card stat">
+          <span className="muted small">{t('progress.perWeek')}</span>
+          <strong>{fmtNumber(totals.perWeek, 1)}</strong>
+        </div>
+        <div className="card stat">
+          <span className="muted small">{t('sets')}</span>
+          <strong>{totals.sets}</strong>
         </div>
         <div className="card stat">
           <span className="muted small">{t('progress.streak')}</span>
@@ -133,7 +150,9 @@ export function ProgressPage() {
           ]}
         />
         <h3 className="chart-title">
-          {t(weekMetric === 'count' ? 'progress.workoutsPerWeek' : weekMetric === 'volume' ? 'progress.volumePerWeek' : 'progress.durationPerWeek')}
+          {unit === 'week'
+            ? t(weekMetric === 'count' ? 'progress.workoutsPerWeek' : weekMetric === 'volume' ? 'progress.volumePerWeek' : 'progress.durationPerWeek')
+            : t(weekMetric === 'count' ? 'progress.workoutsPerMonth' : weekMetric === 'volume' ? 'progress.volumePerMonth' : 'progress.durationPerMonth')}
         </h3>
         <BarChart bars={bars} fmtY={fmtBar} emptyText={t('noData')} />
       </section>

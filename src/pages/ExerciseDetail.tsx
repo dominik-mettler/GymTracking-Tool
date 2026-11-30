@@ -10,6 +10,7 @@ import { LineChart } from '../components/Charts';
 import { ExerciseForm } from '../components/ExerciseForm';
 import { bestByNumber, bestOf, exerciseHistory, recordTypesFor, workingNumbers, type SessionStats } from '../lib/stats';
 import { fmtClock } from '../lib/format';
+import { RANGES, rangeStart, useRange } from '../lib/range';
 import { RECORD_LABEL, useFmtRecord } from './Summary';
 import type { StringKey } from '../i18n/strings';
 
@@ -34,6 +35,7 @@ export function ExerciseDetailPage() {
   const fmtRecord = useFmtRecord();
   const [tab, setTab] = useState<'charts' | 'records' | 'history'>('charts');
   const [editing, setEditing] = useState(false);
+  const [range, setRange] = useRange('exercise', 'all');
 
   const kind = ex?.kind ?? 'weight_reps';
   const metrics: Metric[] =
@@ -54,7 +56,11 @@ export function ExerciseDetailPage() {
   if (!ex) return <p className="page muted">{t('exercises.none')}</p>;
 
   const isWeight = m === 'bestE1rm' || m === 'maxWeight' || m === 'volume';
-  const points = history.map((h) => ({ x: h.date, y: isWeight ? toUnit(h[m]) : h[m] })).filter((p) => p.y > 0);
+  const from = rangeStart(range, history[0]?.date);
+  const points = history
+    .filter((h) => h.date >= from)
+    .map((h) => ({ x: h.date, y: isWeight ? toUnit(h[m]) : h[m] }))
+    .filter((p) => p.y > 0);
   const fmtY = (y: number) => {
     if (isWeight) return `${fmtNumber(y)} ${settings.unit}`;
     if (m === 'maxDuration') return fmtClock(y);
@@ -112,7 +118,14 @@ export function ExerciseDetailPage() {
               ))}
             </div>
           )}
-          <LineChart points={points} fmtX={(x) => fmtDate(x, { day: 'numeric', month: 'short' })} fmtY={fmtY} emptyText={t('noData')} />
+          <div className="chips range-chips">
+            {RANGES.map((r) => (
+              <button key={r} className={`chip small ${range === r ? 'active' : ''}`} onClick={() => setRange(r)}>
+                {t(`range.${r}`)}
+              </button>
+            ))}
+          </div>
+          <LineChart points={points} fmtX={(x) => fmtDate(x, { day: 'numeric', month: 'short', year: '2-digit' })} fmtY={fmtY} emptyText={t('noData')} />
         </div>
       )}
 
