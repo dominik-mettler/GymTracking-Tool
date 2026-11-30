@@ -29,6 +29,7 @@ export function workoutFromRoutine(r: Routine): Workout {
       restSec: re.restSec,
       notes: re.notes,
       supersetId: re.supersetId,
+      target: re.target,
       sets: (re.sets.length ? re.sets : [{ type: 'normal' as const }]).map((s) => ({ id: uid(), ...s, done: false }))
     }))
   };
@@ -41,6 +42,7 @@ export function routineExercisesFromWorkout(w: Workout, onlyDone = false): Routi
       restSec: e.restSec,
       notes: e.notes,
       supersetId: e.supersetId,
+      target: e.target,
       sets: e.sets
         .filter((s) => !onlyDone || s.done)
         .map(({ type, weight, reps, durationSec, distanceKm }) => ({ type, weight, reps, durationSec, distanceKm }))

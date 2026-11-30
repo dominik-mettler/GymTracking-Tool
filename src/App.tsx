@@ -10,6 +10,7 @@ import { ExercisesPage } from './pages/Exercises';
 import { ExerciseDetailPage } from './pages/ExerciseDetail';
 import { ProgressPage } from './pages/Progress';
 import { ProfilePage } from './pages/Profile';
+import { PlanBuilderPage } from './pages/PlanBuilder';
 
 export function App() {
   return (
@@ -26,6 +27,7 @@ export function App() {
           <Route path="exercises/:id" element={<ExerciseDetailPage />} />
           <Route path="progress" element={<ProgressPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="plan" element={<PlanBuilderPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

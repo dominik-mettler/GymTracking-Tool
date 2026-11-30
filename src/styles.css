@@ -1310,3 +1310,113 @@ p.card {
   align-items: center;
   justify-content: center;
 }
+
+/* plan builder */
+.pill.accent {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.target-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.plan-cta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  text-align: left;
+}
+
+.plan-cta .grow {
+  display: flex;
+  flex-direction: column;
+}
+
+.plan-cta-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.folder-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+}
+
+.routine-card.next {
+  border-color: var(--accent);
+}
+
+.routine-head .pill {
+  margin-left: auto;
+}
+
+.choice-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  text-align: left;
+}
+
+.choice.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.prio-row {
+  padding: 8px 10px 8px 14px;
+}
+
+.prio-row .segmented {
+  flex: 0 0 auto;
+  width: 13.5rem;
+}
+
+.prio-row .segmented button {
+  padding: 0.35rem 0.3rem;
+  font-size: 0.82rem;
+}
+
+.plan-ex {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.plan-ex + .plan-ex {
+  border-top: 1px solid var(--border);
+}
+
+.plan-ex-name {
+  font-weight: 600;
+}

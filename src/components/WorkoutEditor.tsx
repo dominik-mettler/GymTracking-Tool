@@ -294,10 +294,19 @@ function ExerciseBlock({
           onChange={(e) => onUpdate((x) => ({ ...x, notes: e.target.value }))}
         />
       )}
-      {mode !== 'edit' && (
-        <button className="rest-chip" onClick={() => setRestSheet(true)}>
-          <Icon name="timer" size={16} /> {t('active.restTimer')}: {we.restSec ? fmtClock(we.restSec) : t('active.off')}
-        </button>
+      {(mode !== 'edit' || we.target) && (
+        <div className="chip-row">
+          {mode !== 'edit' && (
+            <button className="rest-chip" onClick={() => setRestSheet(true)}>
+              <Icon name="timer" size={16} /> {we.restSec ? fmtClock(we.restSec) : t('active.off')}
+            </button>
+          )}
+          {we.target && (
+            <span className="target-chip">
+              <Icon name="trophy" size={14} /> {we.target}
+            </span>
+          )}
+        </div>
       )}
       <div
         className="set-table"

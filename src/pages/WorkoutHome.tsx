@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, uid } from '../db/db';
@@ -11,15 +11,42 @@ import { useActive, useNow } from '../lib/hooks';
 import { startWorkout, workoutFromRoutine, unlockAudio } from '../lib/workout';
 import { fmtClock, startOfWeek } from '../lib/format';
 
+interface Folder {
+  name: string;
+  routines: Routine[];
+  nextId?: string;
+}
+
 export function WorkoutHome() {
   const { t, exName } = useI18n();
   const nav = useNavigate();
   const active = useActive();
   const now = useNow(1000, !!active);
   const routines = useLiveQuery(() => db.routines.orderBy('updatedAt').reverse().toArray(), []) ?? [];
+  // only the routineId/startedAt of recent workouts are needed to find the next plan day
+  const recent = useLiveQuery(() => db.workouts.orderBy('startedAt').reverse().limit(60).toArray(), []) ?? [];
   const weekCount = useLiveQuery(() => db.workouts.where('startedAt').aboveOrEqual(startOfWeek(Date.now())).count(), []) ?? 0;
   const exMap = useExerciseMap();
   const [menuFor, setMenuFor] = useState<Routine | null>(null);
+  const [folderMenu, setFolderMenu] = useState<Folder | null>(null);
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+
+  const { folders, loose } = useMemo(() => {
+    const map = new Map<string, Routine[]>();
+    const loose: Routine[] = [];
+    for (const r of routines) {
+      if (!r.folder) loose.push(r);
+      else map.set(r.folder, [...(map.get(r.folder) ?? []), r]);
+    }
+    const folders: Folder[] = [...map.entries()].map(([name, list]) => {
+      const sorted = [...list].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.createdAt - b.createdAt);
+      const ids = new Set(sorted.map((r) => r.id));
+      const last = recent.find((w) => w.routineId && ids.has(w.routineId));
+      const idx = last ? sorted.findIndex((r) => r.id === last.routineId) : -1;
+      return { name, routines: sorted, nextId: sorted[(idx + 1) % sorted.length]?.id };
+    });
+    return { folders, loose };
+  }, [routines, recent]);
 
   const begin = async (routine?: Routine) => {
     unlockAudio();
@@ -29,6 +56,24 @@ export function WorkoutHome() {
     );
     nav('/workout');
   };
+
+  const routineCard = (r: Routine, next = false) => (
+    <div key={r.id} className={`card routine-card ${next ? 'next' : ''}`}>
+      <div className="routine-head">
+        <button className="routine-title" onClick={() => nav(`/routine/${r.id}`)}>
+          {r.name}
+        </button>
+        {next && <span className="pill accent small">{t('home.next')}</span>}
+        <button className="icon-btn" onClick={() => setMenuFor(r)} aria-label="menu">
+          <Icon name="more" />
+        </button>
+      </div>
+      <p className="muted small routine-preview">{r.exercises.map((e) => exName(exMap.get(e.exerciseId))).join(', ') || '–'}</p>
+      <button className={`btn block ${next || !r.folder ? 'primary' : 'secondary'}`} onClick={() => begin(r)}>
+        <Icon name="play" size={18} /> {t('home.start')}
+      </button>
+    </div>
+  );
 
   return (
     <div className="page">
@@ -53,6 +98,31 @@ export function WorkoutHome() {
       <button className="btn primary block big" onClick={() => begin()}>
         <Icon name="plus" /> {t('home.startEmpty')}
       </button>
+      <button className="card plan-cta" onClick={() => nav('/plan')}>
+        <span className="plan-cta-icon">
+          <Icon name="chart" />
+        </span>
+        <span className="grow">
+          <strong>{t('home.createPlan')}</strong>
+          <span className="muted small">{t('home.createPlanSub')}</span>
+        </span>
+        <Icon name="chevronRight" size={18} className="muted" />
+      </button>
+
+      {folders.map((f) => (
+        <section key={f.name} className="stack">
+          <div className="section-row">
+            <button className="section-title folder-title" onClick={() => setCollapsed((c) => ({ ...c, [f.name]: !c[f.name] }))}>
+              <Icon name={collapsed[f.name] ? 'chevronRight' : 'down'} size={18} /> {f.name}
+              <span className="muted"> · {f.routines.length}</span>
+            </button>
+            <button className="icon-btn" onClick={() => setFolderMenu(f)} aria-label="menu">
+              <Icon name="more" />
+            </button>
+          </div>
+          {!collapsed[f.name] && f.routines.map((r) => routineCard(r, r.id === f.nextId))}
+        </section>
+      ))}
 
       <div className="section-row">
         <h2 className="section-title">{t('home.routines')}</h2>
@@ -60,28 +130,8 @@ export function WorkoutHome() {
           <Icon name="plus" size={18} /> {t('home.newRoutine')}
         </button>
       </div>
-
-      {!routines.length && <p className="muted card pad">{t('home.noRoutines')}</p>}
-      <div className="stack">
-        {routines.map((r) => (
-          <div key={r.id} className="card routine-card">
-            <div className="routine-head">
-              <button className="routine-title" onClick={() => nav(`/routine/${r.id}`)}>
-                {r.name}
-              </button>
-              <button className="icon-btn" onClick={() => setMenuFor(r)} aria-label="menu">
-                <Icon name="more" />
-              </button>
-            </div>
-            <p className="muted small routine-preview">
-              {r.exercises.map((e) => exName(exMap.get(e.exerciseId))).join(', ') || '–'}
-            </p>
-            <button className="btn primary block" onClick={() => begin(r)}>
-              <Icon name="play" size={18} /> {t('home.start')}
-            </button>
-          </div>
-        ))}
-      </div>
+      {!loose.length && !folders.length && <p className="muted card pad">{t('home.noRoutines')}</p>}
+      <div className="stack">{loose.map((r) => routineCard(r))}</div>
 
       <ActionSheet
         open={!!menuFor}
@@ -102,6 +152,23 @@ export function WorkoutHome() {
                   icon: 'trash',
                   danger: true,
                   onClick: () => confirm(t('routine.deleteConfirm')) && db.routines.delete(menuFor.id)
+                }
+              ]
+            : []
+        }
+      />
+      <ActionSheet
+        open={!!folderMenu}
+        onClose={() => setFolderMenu(null)}
+        title={folderMenu?.name}
+        items={
+          folderMenu
+            ? [
+                {
+                  label: t('home.deletePlan'),
+                  icon: 'trash',
+                  danger: true,
+                  onClick: () => confirm(t('home.deletePlanConfirm')) && db.routines.bulkDelete(folderMenu.routines.map((r) => r.id))
                 }
               ]
             : []

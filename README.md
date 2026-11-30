@@ -7,6 +7,8 @@ Eine kostenlose, offline-fähige Web-App (PWA) zum Tracken von Krafttraining –
 - **Training live loggen**: Sätze mit Gewicht/Wdh. (bzw. Zeit/Distanz), Satztypen (Aufwärmen, Dropsatz, bis Versagen), Werte vom letzten Mal als Vorlage, Notizen
 - **Pausentimer** mit Ton/Vibration, ±15 s, pro Übung einstellbar
 - **Übungsbibliothek** mit ~90 Übungen (DE/EN), Filter nach Muskelgruppe, eigene Übungen
+- **Trainingsplan-Generator**: Ziel (Muskelaufbau/Kraft/Fitness), 2–6 Tage, Zeit pro Training, Erfahrung, Equipment (Freihanteln/Maschinen/Kombination/Zuhause) und Schwerpunkte pro Muskel (z. B. Beine & Po) → kompletter Wochenplan mit Split, Sätzen, Wdh.-Bereichen, RIR und Aufwärmsätzen; basiert auf allgemein anerkannten Trainingsprinzipien (10–20 Sätze/Muskel/Woche, ~2× Frequenz, progressive Steigerung)
+- **Supersets**, Satztypen (Aufwärmen, Drop, Versagen) und **Satz-Rekorde** pro Satznummer
 - **Routinen** (Trainingspläne) erstellen, bearbeiten, duplizieren, aus einem Training speichern
 - **Verlauf**: alle Trainings, bearbeiten, wiederholen, löschen
 - **Persönliche Rekorde**: schwerstes Gewicht, geschätztes 1RM, bestes Satzvolumen, meiste Wdh. …

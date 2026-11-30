@@ -38,6 +38,7 @@ export function RoutineEditorPage() {
     if (!draft.name.trim()) return alert(t('routine.nameRequired'));
     const now = Date.now();
     await db.routines.put({
+      ...existing,
       id: existing?.id ?? uid(),
       name: draft.name.trim(),
       notes: notes.trim() || undefined,

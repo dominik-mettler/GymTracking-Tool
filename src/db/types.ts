@@ -64,6 +64,8 @@ export interface WorkoutExercise {
   restSec: number;
   /** Exercises sharing the same supersetId are performed back to back. */
   supersetId?: string;
+  /** Target from a plan, e.g. "6–10 reps · RIR 1–2". */
+  target?: string;
   sets: WorkoutSet[];
 }
 
@@ -89,6 +91,7 @@ export interface RoutineExercise {
   exerciseId: string;
   restSec: number;
   supersetId?: string;
+  target?: string;
   notes?: string;
   sets: RoutineSet[];
 }
@@ -97,6 +100,10 @@ export interface Routine {
   id: string;
   name: string;
   notes?: string;
+  /** Routines created together by the plan builder share a folder (the plan name). */
+  folder?: string;
+  /** Position inside the folder (day 1, 2, …). */
+  order?: number;
   exercises: RoutineExercise[];
   createdAt: number;
   updatedAt: number;
