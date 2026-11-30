@@ -48,11 +48,11 @@ export function SummaryPage() {
   const [saved, setSaved] = useState(false);
 
   const records = useMemo(
-    () => (workout && all && exMap.size ? findNewRecords(workout, all, (eid) => exMap.get(eid)?.kind) : []),
+    () => (workout && all ? findNewRecords(workout, all, (eid) => exMap.get(eid)?.kind) : []),
     [workout, all, exMap]
   );
   const setRecords = useMemo(
-    () => (workout && all && exMap.size ? findSetRecords(workout, all, (eid) => exMap.get(eid)?.kind) : []),
+    () => (workout && all ? findSetRecords(workout, all, (eid) => exMap.get(eid)?.kind) : []),
     [workout, all, exMap]
   );
 

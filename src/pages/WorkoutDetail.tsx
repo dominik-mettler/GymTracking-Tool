@@ -34,11 +34,11 @@ export function WorkoutDetailPage() {
   const onChange = useCallback((fn: (w: Workout) => Workout) => setDraft((d) => (d ? fn(d) : d)), []);
 
   const records = useMemo(
-    () => (w && all && exMap.size ? findNewRecords(w, all, (eid) => exMap.get(eid)?.kind) : []),
+    () => (w && all ? findNewRecords(w, all, (eid) => exMap.get(eid)?.kind) : []),
     [w, all, exMap]
   );
   const setRecordIds = useMemo(
-    () => new Set(w && all && exMap.size ? findSetRecords(w, all, (eid) => exMap.get(eid)?.kind).map((r) => r.setId) : []),
+    () => new Set(w && all ? findSetRecords(w, all, (eid) => exMap.get(eid)?.kind).map((r) => r.setId) : []),
     [w, all, exMap]
   );
   const ss = useMemo(() => supersetInfo(w?.exercises ?? []), [w]);

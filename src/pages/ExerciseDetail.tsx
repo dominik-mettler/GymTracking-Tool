@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../db/db';
+import { db, getExercise } from '../db/db';
+import { MOVEMENT_MAP } from '../db/movements';
 import { useI18n } from '../i18n/I18n';
 import { Icon } from '../components/Icon';
 import { Segmented } from '../components/Inputs';
@@ -27,8 +28,8 @@ export function ExerciseDetailPage() {
   const { id: rawId } = useParams();
   const id = decodeURIComponent(rawId ?? '');
   const nav = useNavigate();
-  const { t, exName, fmtDate, toUnit, fmtNumber, settings, fmtSet } = useI18n();
-  const ex = useLiveQuery(() => db.exercises.get(id), [id]);
+  const { t, exName, fmtDate, toUnit, fmtNumber, settings, fmtSet, lang } = useI18n();
+  const ex = useLiveQuery(async () => (await getExercise(id)) ?? null, [id]);
   const workouts = useLiveQuery(() => db.workouts.toArray(), []);
   const fmtRecord = useFmtRecord();
   const [tab, setTab] = useState<'charts' | 'records' | 'history'>('charts');
@@ -79,6 +80,14 @@ export function ExerciseDetailPage() {
         {ex.secondary?.length ? ` (+ ${ex.secondary.map((s) => t(`muscle.${s}`)).join(', ')})` : ''} · {t(`equipment.${ex.equipment}`)} ·{' '}
         {t(`kind.${ex.kind}`)}
       </p>
+
+      {ex.movementId && MOVEMENT_MAP.has(ex.movementId) && (
+        <Link to={`/movement/${ex.movementId}`} className="card list-row">
+          <Icon name="list" size={18} />
+          <span className="grow">{t('movement.allVariantsOf', { name: MOVEMENT_MAP.get(ex.movementId)!.name[lang] })}</span>
+          <Icon name="chevronRight" size={18} className="muted" />
+        </Link>
+      )}
 
       <Segmented
         value={tab}

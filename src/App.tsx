@@ -11,6 +11,7 @@ import { ExerciseDetailPage } from './pages/ExerciseDetail';
 import { ProgressPage } from './pages/Progress';
 import { ProfilePage } from './pages/Profile';
 import { PlanBuilderPage } from './pages/PlanBuilder';
+import { MovementPage } from './pages/Movement';
 
 export function App() {
   return (
@@ -28,6 +29,7 @@ export function App() {
           <Route path="progress" element={<ProgressPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="plan" element={<PlanBuilderPage />} />
+          <Route path="movement/:id" element={<MovementPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

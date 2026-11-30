@@ -8,6 +8,8 @@ import { Icon } from './Icon';
 import { NumField } from './Inputs';
 import { ActionSheet, Sheet } from './Sheet';
 import { ExercisePicker, useExerciseMap } from './ExercisePicker';
+import { VariantSheet } from './VariantSheet';
+import { MOVEMENT_MAP } from '../db/movements';
 import { newSet, newWorkoutExercise, normalizeSupersets } from '../lib/workout';
 import { findSetRecords, previousSets, workingNumbers } from '../lib/stats';
 import { fmtClock, parseClock, parseNum } from '../lib/format';
@@ -62,7 +64,7 @@ export function WorkoutEditor({
   const ss = useMemo(() => supersetInfo(workout.exercises), [workout.exercises]);
   // Set-number records (live + edit): which completed sets beat the same set number in earlier workouts.
   const recordIds = useMemo(() => {
-    if (mode === 'routine' || !exMap.size) return new Set<string>();
+    if (mode === 'routine') return new Set<string>();
     return new Set(findSetRecords(workout, history, (id) => exMap.get(id)?.kind).map((r) => r.setId));
   }, [mode, workout, history, exMap]);
 
@@ -214,6 +216,8 @@ function ExerciseBlock({
   const [restSheet, setRestSheet] = useState(false);
   const [setMenuFor, setSetMenuFor] = useState<string | null>(null);
   const [showNotes, setShowNotes] = useState(!!we.notes);
+  const [variantOpen, setVariantOpen] = useState(false);
+  const movement = ex?.movementId ? (MOVEMENT_MAP.get(ex.movementId) ?? null) : null;
   const kind = ex?.kind ?? 'weight_reps';
   const showCheck = mode !== 'routine';
 
@@ -422,6 +426,7 @@ function ExerciseBlock({
         title={ex ? exName(ex) : undefined}
         items={[
           { label: t('notes'), icon: 'note', onClick: () => setShowNotes(true) },
+          ...(movement ? [{ label: t('variant.change'), icon: 'edit' as const, onClick: () => setVariantOpen(true) }] : []),
           { label: t('active.replaceExercise'), icon: 'swap', onClick: onReplace },
           ...(canSuperset ? [{ label: t('superset.with'), icon: 'link' as const, onClick: onSuperset }] : []),
           ...(superset ? [{ label: t('superset.remove'), icon: 'unlink' as const, onClick: onUnlinkSuperset }] : []),
@@ -446,6 +451,14 @@ function ExerciseBlock({
             onClick: () => setMenuFor && onUpdate((e) => ({ ...e, sets: e.sets.filter((x) => x.id !== setMenuFor) }))
           }
         ]}
+      />
+      <VariantSheet
+        movement={movement}
+        initial={ex?.variant}
+        open={variantOpen}
+        onClose={() => setVariantOpen(false)}
+        onConfirm={(id) => onUpdate((e) => ({ ...e, exerciseId: id }))}
+        confirmLabel={t('variant.apply')}
       />
       <Sheet open={restSheet} onClose={() => setRestSheet(false)} title={t('active.restTimer')}>
         <div className="rest-grid">

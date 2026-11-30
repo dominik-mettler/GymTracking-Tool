@@ -6,6 +6,7 @@
  * - double progression: hit the top of the range in all sets → add weight
  */
 import type { Equipment, Exercise } from '../db/types';
+import { migrateId } from '../db/movements';
 
 export type Goal = 'hypertrophy' | 'strength' | 'fitness';
 export type Experience = 'beginner' | 'intermediate' | 'advanced';
@@ -72,7 +73,8 @@ interface Slot {
   compound: boolean;
 }
 
-const b = (...ids: string[]) => ids.map((i) => `b:${i}`);
+/** Slot candidates are written with the short v1 names and resolved to catalogue variants. */
+const b = (...ids: string[]) => ids.map((i) => migrateId(`b:${i}`));
 
 const SLOTS: Record<PGroup, Record<string, Slot>> = {
   chest: {

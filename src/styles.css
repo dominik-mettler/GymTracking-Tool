@@ -1420,3 +1420,72 @@ p.card {
 .plan-ex-name {
   font-weight: 600;
 }
+
+/* variants */
+.ex-row-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.picker-section {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 10px 2px 2px;
+}
+
+.variant-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border-radius: 12px;
+}
+
+.variant-dim {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.variant-dim-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.chip-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip.small {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.device-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+}
+
+.stat-strip.two {
+  grid-template-columns: 1fr 1fr;
+}
+
+a.card.list-row {
+  border-top: 1px solid var(--border);
+}

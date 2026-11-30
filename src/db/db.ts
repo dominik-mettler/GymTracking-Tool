@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { ActiveWorkout, BodyEntry, Exercise, Routine, Settings, Workout } from './types';
-import { BUILTIN_EXERCISES } from './exercises';
+import { migrateId, variantExercise } from './movements';
 
 class GymDB extends Dexie {
   exercises!: Table<Exercise, string>;
@@ -20,10 +20,30 @@ class GymDB extends Dexie {
       settings: 'id',
       active: 'id'
     });
+    // v2: built-in exercises became movements + variants; rewrite old ids in all data.
+    this.version(2)
+      .stores({})
+      .upgrade(async (tx) => {
+        await tx.table('workouts').toCollection().modify((w: Workout) => migrateWorkout(w));
+        await tx.table('routines').toCollection().modify((r: Routine) => {
+          r.exercises.forEach((e) => (e.exerciseId = migrateId(e.exerciseId)));
+        });
+        await tx.table('active').toCollection().modify((a: ActiveWorkout) => migrateWorkout(a.workout));
+        await tx.table('exercises').filter((e: Exercise) => e.builtin).delete();
+      });
   }
 }
 
+function migrateWorkout(w: Workout): void {
+  w.exercises.forEach((e) => (e.exerciseId = migrateId(e.exerciseId)));
+}
+
 export const db = new GymDB();
+
+/** Catalogue variants are computed from their id; custom exercises live in the database. */
+export async function getExercise(id: string): Promise<Exercise | undefined> {
+  return variantExercise(id) ?? (await db.exercises.get(id));
+}
 
 export function uid(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
@@ -44,18 +64,11 @@ export const DEFAULT_SETTINGS: Settings = {
   seeded: false
 };
 
-/** Seeds built-in exercises and default settings on first launch; adds new built-ins on later versions. */
+/** Creates default settings on first launch. */
 export async function initDB(): Promise<void> {
-  await db.transaction('rw', db.settings, db.exercises, async () => {
-    let s = await db.settings.get('settings');
-    if (!s) {
-      s = { ...DEFAULT_SETTINGS, lang: detectLang() };
-      await db.settings.put(s);
-    }
-    const allIds = new Set(await db.exercises.toCollection().primaryKeys());
-    const missing = BUILTIN_EXERCISES.filter((e) => !allIds.has(e.id));
-    if (missing.length) await db.exercises.bulkPut(missing);
-    if (!s.seeded) await db.settings.update('settings', { seeded: true });
+  await db.transaction('rw', db.settings, async () => {
+    const s = await db.settings.get('settings');
+    if (!s) await db.settings.put({ ...DEFAULT_SETTINGS, lang: detectLang(), seeded: true });
   });
 }
 
@@ -83,6 +96,10 @@ export async function exportAll(): Promise<ExportData> {
 
 export async function importAll(data: ExportData): Promise<void> {
   if (data?.app !== 'gym-tracker') throw new Error('invalid file');
+  // backups from before the exercise catalogue use the old built-in ids
+  data.workouts?.forEach(migrateWorkout);
+  data.routines?.forEach((r) => r.exercises.forEach((e) => (e.exerciseId = migrateId(e.exerciseId))));
+  data.exercises = data.exercises?.filter((e) => !e.builtin);
   await db.transaction('rw', [db.exercises, db.workouts, db.routines, db.body, db.settings], async () => {
     if (data.exercises?.length) await db.exercises.bulkPut(data.exercises);
     if (data.workouts?.length) await db.workouts.bulkPut(data.workouts);

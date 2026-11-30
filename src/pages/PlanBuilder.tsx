@@ -161,7 +161,7 @@ export function PlanBuilderPage() {
         ))}
       </section>
 
-      <button className="btn primary block big" disabled={!exMap.size} onClick={() => create()}>
+      <button className="btn primary block big" onClick={() => create()}>
         <Icon name="chart" size={20} /> {t('plan.generate')}
       </button>
       <p className="muted small">{t('plan.disclaimer')}</p>

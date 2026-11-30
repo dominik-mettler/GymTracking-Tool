@@ -43,6 +43,9 @@ export interface Exercise {
   /** Soft-deleted custom exercise: kept for history, hidden from lists. */
   hidden?: boolean;
   createdAt: number;
+  /** Catalogue exercises: the movement and the chosen options (see db/movements.ts). */
+  movementId?: string;
+  variant?: Partial<Record<'eq' | 'dev' | 'grip' | 'width' | 'pos' | 'side', string>>;
 }
 
 export type SetType = 'normal' | 'warmup' | 'drop' | 'failure';
